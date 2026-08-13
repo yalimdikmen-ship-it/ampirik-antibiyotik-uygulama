@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Erişkin yoğun bakım için beta-laktam uzatılmış infüzyon karar destek prototipi.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>β-Laktam ICU</title>
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <a class="back-link" href="../index.html">← Ampirik antibiyotik karar desteğine dön</a>
+    <div class="eyebrow">ERİŞKİN YOĞUN BAKIM</div>
+    <h1>β-Laktam İnfüzyon Karar Desteği</h1>
+    <p class="subtitle">Extended / continuous infusion protokol prototipi • Offline PWA</p>
+<p class="author-line"><strong>Prof. Dr. Yalım Dikmen ve Prof. Dr. Gökhan Aygün tarafından geliştirilmiştir.</strong><br>İÜC Cerrahpaşa Tıp Fakültesi</p>
+  </div>
+  <span id="onlineBadge" class="badge">Bağlantı kontrol ediliyor</span>
+</header>
+
+<main class="container">
+  <section id="disclaimerBox" class="disclaimer">
+<div class="disclaimer-title">⚠️ KLİNİK KARAR DESTEK SİSTEMİ – ÖNEMLİ UYARI</div>
+<p><strong>Bu uygulama yalnızca erişkin yoğun bakım hastalarında β-laktam antibiyotiklerin dozlama ve infüzyon stratejilerinin değerlendirilmesine yardımcı olmak amacıyla geliştirilmiş bir klinik karar destek aracıdır. Tek başına tanı, tedavi veya reçete kararı vermek amacıyla kullanılmamalıdır.</strong></p>
+<p><strong>Yükleme dozu, idame dozu, infüzyon süresi, renal doz ayarlaması, PK/PD hedefi, ilaç geçimsizliği ve stabilite bilgileri; klinik durum, enfeksiyon odağı, mikroorganizma/MIC, güncel renal fonksiyon, renal replasman tedavisi, vücut kompozisyonu, eşzamanlı ilaçlar ve yerel direnç verileriyle birlikte hekim tarafından değerlendirilmelidir.</strong></p>
+<p><strong>AKI, hızla değişen renal fonksiyon, ARC, CRRT, IHD/SLED, obezite, yüksek MIC, MDR/XDR etkenler, SSS enfeksiyonları ve kritik PK/PD değişikliklerinde otomatik öneriler tek başına kullanılmamalıdır. “Uyumluluk verisi yok” sonucu “uyumludur” anlamına gelmez.</strong></p>
+<p><strong>Nihai antibiyotik seçimi, doz, uygulama şekli ve tedavi süresinin sorumluluğu hastayı değerlendiren hekime aittir. Gerektiğinde enfeksiyon hastalıkları, klinik eczacılık/mikrobiyoloji görüşü ve TDM kullanılmalıdır.</strong></p>
+<label class="consent-line"><input id="acceptDisclaimer" type="checkbox"><span>UYARIYI OKUDUM, ANLADIM VE KLİNİK KARARIN HEKİM TARAFINDAN DOĞRULANMASI GEREKTİĞİNİ KABUL EDİYORUM.</span></label>
+<div id="acceptStamp" class="accept-stamp hidden"></div>
+</section>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>1. Hasta ve renal durum</h2>
+      <div class="form-grid">
+        <label>Yaş
+          <input id="age" type="number" min="18" max="110" value="64">
+        </label>
+        <label>Cinsiyet
+          <select id="sex">
+            <option value="male">Erkek</option>
+            <option value="female">Kadın</option>
+          </select>
+        </label>
+        <label>Kilo (kg)
+          <input id="weight" type="number" min="30" max="300" step="0.1" value="80">
+        </label>
+        <label>Boy (cm)<input id="height" type="number" min="120" max="230" value="175"></label>
+        <label>BMI (otomatik)<input id="bmi" type="text" readonly></label>
+        <label>Serum kreatinin (mg/dL)
+          <input id="scr" type="number" min="0.2" max="15" step="0.01" value="1.0">
+        </label>
+        <label>CrCl (mL/dk)
+          <input id="crcl" type="number" min="0" max="300" step="1" placeholder="Otomatik hesaplanabilir">
+        </label>
+        <label>Renal yöntem
+          <select id="rrt">
+            <option value="none">Yok</option>
+            <option value="crrt">CRRT</option>
+            <option value="ihd">Aralıklı hemodiyaliz</option>
+            <option value="sled">SLED / PIRRT</option>
+          </select>
+        </label>
+        <label id="effluentWrap" class="hidden">CRRT effluent dozu (mL/kg/saat)
+          <input id="effluent" type="number" min="5" max="100" step="1" placeholder="Örn. 25">
+          <small>Toplam effluent: diyalizat + replasman + net ultrafiltrasyon. Pre/post filtre replasman dağılımı ayrıca klinik olarak değerlendirilmelidir.</small>
+        </label>
+        <label class="ecmo-check"><span>Ekstrakorporeal destek</span>
+          <select id="ecmo">
+            <option value="none">ECMO yok</option>
+            <option value="vv">VV-ECMO</option>
+            <option value="va">VA-ECMO</option>
+          </select>
+        </label>
+        <label id="ecmoFlowWrap" class="hidden">ECMO kan akımı (L/dk)
+          <input id="ecmoFlow" type="number" min="0.5" max="10" step="0.1" placeholder="Örn. 4.5">
+        </label>
+      </div>
+      <div class="button-row">
+        <button id="calcCrcl" class="secondary">Cockcroft–Gault hesapla</button>
+      </div>
+      <div class="checks">
+        <label><input id="shock" type="checkbox"> Septik şok / ağır sepsis</label>
+        <label><input id="aki" type="checkbox"> AKI / hızla değişen kreatinin</label>
+        <label><input id="arc" type="checkbox"> ARC (Artmış Renal Klirens) şüphesi</label>
+      </div>
+      <div id="renalSummary" class="mini-result"></div><div id="ecmoSummary" class="mini-result hidden"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Antibiyotik ve enfeksiyon</h2>
+      <div class="form-grid">
+        <label>Antibiyotik
+          <select id="drug"></select>
+        </label>
+        <label>Enfeksiyon odağı
+          <select id="site">
+            <option value="sepsis">Sepsis / odağı belirsiz</option>
+            <option value="hap">HAP / VAP</option>
+            <option value="bsi">Bakteriyemi</option>
+            <option value="iai">İntraabdominal</option>
+            <option value="uti">Komplike üriner</option>
+            <option value="cns">SSS enfeksiyonu</option>
+            <option value="other">Diğer</option>
+          </select>
+        </label>
+        <label>Etken / açıklama
+          <input id="organism" type="text" placeholder="Örn. P. aeruginosa">
+        </label>
+        <label>MIC (mg/L)
+          <input id="mic" type="number" min="0" step="0.01" placeholder="Bilinmiyorsa boş bırakın">
+        </label>
+      </div>
+      <div class="button-row">
+        <button id="generate">Protokol oluştur</button>
+        <button id="reset" class="ghost">Temizle</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="resultCard" class="card hidden">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">ÖNERİLEN PROTOKOL</div>
+        <h2 id="resultTitle"></h2>
+      </div>
+      
+    </div>
+    <div id="riskBanner"></div>
+    <div class="result-grid">
+      <div class="metric"><span>Yükleme</span><strong id="loading"></strong></div>
+      <div class="metric"><span>İdame</span><strong id="maintenance"></strong></div>
+      <div class="metric"><span>İnfüzyon</span><strong id="infusion"></strong></div>
+      <div class="metric"><span>PK/PD hedefi</span><strong id="pkpd"></strong></div>
+    </div>
+    <div class="grid two">
+      <div>
+        <h3>Hazırlama / uygulama</h3>
+        <div id="prep" class="text-panel"></div>
+      </div>
+      <div>
+        <h3>Klinik uyarılar</h3>
+        <div id="warnings" class="text-panel"></div>
+      </div>
+    </div>
+    
+    
+    
+
+    
+    
+    <div class="grid two clinical-detail-panels">
+      <div>
+        <h3>Stabilite / infüzyon güvenliği</h3>
+        <div id="stability" class="text-panel"></div>
+      </div>
+      <div>
+        <h3>Ekstrakorporeal destek değerlendirmesi</h3>
+        <div id="extracorp" class="text-panel"></div>
+      </div>
+    </div>
+
+    <section class="admin-protocol-card">
+      <div class="eyebrow">KLİNİK UYGULAMA</div>
+      <h3>İlaç Uygulama Protokolü</h3>
+      <div class="admin-protocol-grid">
+        <div><span>İlaç</span><strong id="adminDrug">—</strong></div>
+        <div><span>Yükleme / İlk doz</span><strong id="adminLoading">—</strong></div>
+        <div><span>İdame</span><strong id="adminMaintenance">—</strong></div>
+        <div><span>İnfüzyon süresi</span><strong id="adminInfusion">—</strong></div>
+      </div>
+      <div class="admin-detail">
+        <strong>Hazırlama / Uygulama</strong>
+        <div id="adminPrep">—</div>
+      </div>
+      <div class="admin-detail">
+        <strong>Y-site / Lümen güvenliği</strong>
+        <div id="adminYsite">Aynı lümen kullanımında Y-site uyumluluğunu ayrıca doğrulayın.</div>
+      </div>
+      <div id="adminSafety" class="admin-safety">HEKİM TARAFINDAN KLİNİK OLARAK DOĞRULANMADAN UYGULAMAYA GEÇİLMEZ.</div>
+    </section>
+
+    <section id="nursingCardSection" class="nursing-card-wrap">
+      <div class="nurse-head">
+        <div>
+          <div class="eyebrow">UYGULAMA ÖZETİ</div>
+          <h3>Hemşire Uygulama Kartı</h3>
+        </div>
+        <button id="nurseBtn" class="nurse-primary" disabled>👩‍⚕️ HEMŞİRE KARTINI GÖSTER</button>
+      </div>
+      <div id="nursing" class="nursing hidden"></div>
+    </section>
+
+    <div class="handwrite">
+      <div><strong>HASTA KİMLİĞİ (EL YAZISI İLE DOLDURUNUZ)</strong><br>Adı Soyadı: ___________________________<br>Yatak No: __________ &nbsp; TC Kimlik No: __________________</div>
+      <div><strong>PROTOKOL NUMARASI (EL YAZISI İLE)</strong><br>Protokol No: ___________________________<br>Doktor Adı Soyadı / İmza: __________________</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. Aynı lümen / Y-site kontrolü</h2>
+    <p class="muted">Bu modül yalnızca prototip veri tabanındaki kritik eşleşmeleri tarar. “Veri yok” sonucu uyumluluk anlamına gelmez.</p>
+    <div class="compat-row">
+      <select id="compatDrug"></select>
+      <select id="coDrug">
+        <option value="">Birlikte verilen ilacı seçin</option>
+        <option>Amikasin</option>
+        <option>Gentamisin</option>
+        <option>Tobramisin</option>
+        <option>Vankomisin</option>
+        <option>Metronidazol</option>
+        <option>Aminofilin</option>
+        <option>Norepinefrin</option>
+        <option>Adrenalin</option>
+        <option>Dobutamin</option>
+        <option>Furosemid</option>
+        <option>Heparin</option>
+        <option>İnsülin</option>
+        <option>Propofol</option>
+        <option>Midazolam</option>
+        <option>TPN</option>
+      </select>
+      <button id="checkCompat" class="secondary">Kontrol et</button>
+    </div>
+    <div id="compatResult" class="mini-result"></div>
+  </section>
+
+  <section class="pdf-action-card">
+    <div>
+      <div class="pdf-action-title">PDF PROTOKOL ÇIKTISI</div>
+      <div class="pdf-action-sub">Klinik güvenlik onayı sonrası tek sayfalık A4 protokol çıktısı oluşturur.</div>
+    </div>
+    <button id="printBtn" class="pdf-primary" disabled>📄 PDF HAZIRLA</button>
+  </section>
+
+  <section class="card compact">
+    <h2>Kaynak yaklaşımı ve sürüm</h2>
+    <p>
+      Sürüm <strong>0.3.5</strong>. Karar motoru yükleme dozunun geciktirilmemesi, β-laktamlarda zaman-bağımlı
+      PK/PD hedefleri ve ağır hastada prolonged infusion yaklaşımı üzerine kuruludur. İlaç stabilitesi ve Y-site
+      uyumluluğu ürün, konsantrasyon, dilüent, sıcaklık ve üreticiye bağlı olduğundan yerel eczane veri tabanı ile
+      doğrulanmalıdır.
+    </p>
+  </section>
+
+<section class="card references-card">
+<h2>Kaynaklar</h2>
+<p class="muted">Uygulamanın klinik yaklaşımı ve ilaç-spesifik doz/uygulama bilgileri aşağıdaki temel kaynaklara dayanmaktadır. Yerel protokoller, güncel ürün bilgileri ve hasta özellikleri ayrıca değerlendirilmelidir.</p>
+<ol class="references-list">
+<li><strong>Hong LT, Downes KJ, FakhriRavari A, et al.</strong> International consensus recommendations for the use of prolonged-infusion beta-lactam antibiotics. <em>Pharmacotherapy.</em> 2023;43:740–777. doi:10.1002/phar.2842.</li>
+<li><strong>Prescott HC, et al.</strong> Surviving Sepsis Campaign: International Guidelines for Management of Sepsis and Septic Shock 2026. <em>Intensive Care Medicine.</em> 2026. doi:10.1007/s00134-026-08361-1.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> Cefepime for Injection — Prescribing Information. Revised 2025.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> FETROJA® (cefiderocol) — Prescribing Information. Revised June 2025.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> ZOSYN® (piperacillin/tazobactam) — Prescribing Information and subsequent safety labeling updates.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> MERREM IV® (meropenem) — Prescribing Information.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> VABOMERE® (meropenem/vaborbactam) — Prescribing Information.</li>
+<li><strong>U.S. Food and Drug Administration.</strong> AVYCAZ® (ceftazidime/avibactam) — Prescribing Information.</li>
+<li><strong>Abdul-Aziz MH, Cheng V, Burrows F, et al.</strong> Population pharmacokinetics of meropenem in critically ill adult patients receiving extracorporeal membrane oxygenation—an ASAP ECMO study. <em>J Antimicrob Chemother.</em> 2026;81(4). doi:10.1093/jac/dkag090.</li>
+<li><strong>Kois AK, Gluck JA, Nicolau DP, Kuti JL.</strong> Pharmacokinetics and Time above the MIC Exposure of Cefepime in Critically Ill Patients Receiving ECMO. <em>Int J Antimicrob Agents.</em> 2022.</li>
+<li><strong>Nunez-Nunez M, et al.</strong> Compatibility of prolonged infusion antibiotics during Y-site administration. <em>Nurs Crit Care.</em> 2022;27(6):849-858. doi:10.1111/nicc.12754.</li>
+</ol>
+<div class="reference-note"><strong>Not:</strong> Y-site uyumluluğu, stabilite ve renal doz önerileri; ürün, konsantrasyon, dilüent, sıcaklık, renal replasman yöntemi ve kurum protokolüne göre değişebilir. “Veri yok” sonucu “uyumlu” olarak yorumlanmamalıdır.</div>
+</section>
+
+
+<section id="printSheet" class="print-sheet">
+  <div class="ps-header">
+    <div>
+      <div class="ps-title">β-LAKTAM İNFÜZYON KARAR DESTEĞİ</div>
+      <div class="ps-subtitle">ERİŞKİN YOĞUN BAKIM – PROTOKOL ÇIKTISI</div>
+      <div class="ps-author"><strong>Prof. Dr. Yalım Dikmen</strong> — İstanbul Üniversitesi-Cerrahpaşa, Cerrahpaşa Tıp Fakültesi</div>
+    </div>
+    <div class="ps-meta"><strong>v0.3.5</strong><br><span id="psDate">—</span></div>
+  </div>
+  <div class="ps-accept"><strong>✓ KLİNİK GÜVENLİK UYARISI OKUNDU VE KABUL EDİLDİ</strong><span id="psAcceptTime">—</span></div>
+  <div class="ps-warning"><strong>HEKİM TARAFINDAN KLİNİK OLARAK DOĞRULANMADAN UYGULAMAYA GEÇİLMEZ.</strong> Bu çıktı klinik karar destek aracından oluşturulmuştur; nihai ilaç, doz ve uygulama kararı hastayı değerlendiren hekime aittir.</div>
+
+  <div class="ps-grid">
+    <div class="ps-box">
+      <h3>HASTA / RENAL / EKSTRAKORPOREAL</h3>
+      <table>
+        <tr><td>Yaş / Cinsiyet</td><td><span id="psAge">—</span> / <span id="psSex">—</span></td></tr>
+        <tr><td>Kilo / Boy / BMI</td><td><span id="psWeight">—</span> / <span id="psHeightBmi">—</span></td></tr>
+        <tr><td>Kreatinin / CrCl</td><td><span id="psScr">—</span> / <span id="psCrcl">—</span></td></tr>
+        <tr><td>Renal yöntem</td><td id="psRrt">—</td></tr>
+        <tr><td>CRRT effluent</td><td id="psEffluent">—</td></tr>
+        <tr><td>ECMO</td><td id="psEcmo">—</td></tr>
+      </table>
+    </div>
+    <div class="ps-box">
+      <h3>ENFEKSİYON / ANTİBİYOTİK</h3>
+      <table>
+        <tr><td>Odak</td><td id="psSite">—</td></tr>
+        <tr><td>Etken</td><td id="psOrganism">—</td></tr>
+        <tr><td>MIC</td><td id="psMic">—</td></tr>
+        <tr><td>Antibiyotik</td><td id="psDrug">—</td></tr>
+      </table>
+    </div>
+    <div class="ps-box ps-span">
+      <h3>ÖNERİLEN PROTOKOL</h3>
+      <table>
+        <tr><td>Yükleme / ilk doz</td><td id="psLoading">—</td></tr>
+        <tr><td>İdame</td><td id="psMaintenance">—</td></tr>
+        <tr><td>İnfüzyon</td><td id="psInfusion">—</td></tr>
+        <tr><td>PK/PD</td><td id="psPkpd">—</td></tr>
+        <tr><td>Hazırlama</td><td id="psPrep">—</td></tr>
+      </table>
+    </div>
+    <div class="ps-box">
+      <h3>Y-SITE / GEÇİMSİZLİK</h3>
+      <div id="psCompat">—</div>
+    </div>
+    <div class="ps-box">
+      <h3>ÖNEMLİ UYARILAR</h3>
+      <div id="psWarnings">—</div>
+    </div>
+  </div>
+
+  <div class="ps-handwrite">
+    <div><strong>HASTA KİMLİĞİ — EL YAZISI</strong><br>Adı Soyadı: ______________________________<br>Yatak No: ________ &nbsp; TC Kimlik No: __________________</div>
+    <div><strong>PROTOKOL — EL YAZISI</strong><br>Protokol No: ______________________________<br>Doktor Adı Soyadı / İmza: ____________________</div>
+  </div>
+  <div class="ps-refline"><strong>Temel kaynaklar:</strong> International prolonged-infusion β-laktam consensus (Pharmacotherapy 2023); Surviving Sepsis Campaign 2026; güncel ürün bilgileri ve uygulamada listelenen ilaç-spesifik kaynaklar.</div>
+  <div class="ps-footer"><span>β-Laktam ICU v0.3.5</span><span>Klinik karar destek çıktısıdır.</span></div>
+</section>
+
+</main>
+
+<footer>
+  <span>Veriler bu prototipte sunucuya gönderilmez.</span>
+  <span id="installHint">Tarayıcı destekliyorsa “Ana Ekrana Ekle” ile kurulabilir.</span>
+</footer>
+
+<script src="./app.js"></script>
+</body>
+</html>
